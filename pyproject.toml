@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "git-contrib"
+version = "0.1.0"
+description = "Git Contribution Management Workflow for commit quality, security hygiene, and verifiable activity tracking"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+git-contrib = "git_contrib.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["git_contrib*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+

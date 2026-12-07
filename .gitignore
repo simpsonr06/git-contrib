@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.venv/
+venv/
+
+# Local workflow state
+.git-contrib/
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+

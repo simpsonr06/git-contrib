@@ -1,0 +1,19 @@
+# Narrowly scoped fingerprint suppressions for exact synthetic test fixtures
+# in tests/test_scanner.py. Never use broad path globs on tests/.
+fingerprint:github-token:4337a70f1830
+fingerprint:github-token:cc52236efb6b
+fingerprint:aws-access-key:7ab6c0c7f25b
+fingerprint:private-key-header:a7ce687248eb
+fingerprint:generic-secret-assignment:7e18fc4aefb2
+fingerprint:aws-access-key:95b8a06dc1bc
+fingerprint:generic-secret-assignment:eb2516e7ca4e
+fingerprint:generic-secret-assignment:e811165a5bb3
+fingerprint:github-token:1d7d2abc3ee7
+fingerprint:generic-secret-assignment:3b7020879629
+fingerprint:generic-secret-assignment:e3e781605559
+fingerprint:generic-secret-assignment:399e5cb1a7ed
+fingerprint:generic-secret-assignment:568f43a1b830
+fingerprint:generic-secret-assignment:1a4d0dc525b6
+fingerprint:generic-secret-assignment:497d2f763918
+fingerprint:generic-secret-assignment:0ad1b6ac5ec4
+
