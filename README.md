@@ -92,3 +92,30 @@ git-contrib import `
 
 `git-contrib scan` never suppresses credentials based on their value alone (including repeated characters, `changeme`, `replace_me`, or words like `dummy`, `example`, or `test`). Any intentional synthetic fixture must be suppressed explicitly using its exact fingerprint in `.git-contrib-ignore` or a scoped inline `# git-contrib:ignore=<rule_id|fingerprint>` comment.
 
+## Synthetic History Simulation (`simulate`)
+
+`git-contrib simulate` generates verified synthetic commits in an **isolated demonstration repository** (marked with `.git-contrib-sim-marker.json`) to demonstrate timestamp handling, calendar heatmaps, and export reporting without touching any genuine repository.
+
+```powershell
+# Generate 12 weekday-distributed synthetic commits across a leap-year boundary
+python -m git_contrib.cli simulate `
+  --start-date 2024-02-26 `
+  --end-date 2024-03-03 `
+  --commits 12 `
+  --distribution weekdays `
+  --timezone "+05:30" `
+  --output-dir "D:\Temp\git-contrib-demo" `
+  --json-out "D:\Temp\sim-report.json" `
+  --csv-out "D:\Temp\sim-commits.csv"
+```
+
+### Simulation Options & Limitations
+
+- **Distributions**: `uniform`, `weekdays`, `bursty`, `random` (deterministic via `--seed`).
+- **Timestamps**: Supports configurable `--timezone` (`±HH:MM`), `--allow-duplicate-timestamps`, and `--committer-offset-seconds`.
+- **Safety Boundaries**:
+  - Refuses to run inside any existing Git repository that lacks `.git-contrib-sim-marker.json`, or any repository with a configured remote.
+  - `git-contrib push` refuses to push any repository containing `.git-contrib-sim-marker.json`.
+  - All generated files (`sim_data/*`) and commit bodies are explicitly labelled `[SYNTHETIC SIMULATION]`.
+
+

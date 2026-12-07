@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tempfile
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
@@ -31,6 +32,14 @@ from .git_ops import (
     stage_files,
 )
 from .scanner import scan_paths
+from .simulator import (
+    SIM_MARKER_FILENAME,
+    SimulationError,
+    export_simulation_csv,
+    export_simulation_json,
+    render_calendar_heatmap,
+    run_simulation,
+)
 from .summary import (
     build_daily_contributions,
     format_daily_summary,
@@ -171,6 +180,13 @@ def _cmd_push(
     *,
     input_fn: Optional[Callable[[str], str]] = None,
 ) -> int:
+    if (repo_root / SIM_MARKER_FILENAME).is_file():
+        print(
+            "Refusing to push a synthetic simulation repository to a remote. "
+            "Synthetic history must remain isolated from personal contribution profiles."
+        )
+        return 1
+
     info = inspect_repo(repo_root, history_limit=5)
     if not info.remotes:
         print("No remotes configured in this repository. Cannot push.")
@@ -380,7 +396,97 @@ def build_parser() -> argparse.ArgumentParser:
     p_history.add_argument("--until", default=None)
     p_history.add_argument("--files", action="store_true", help="Include changed files per commit.")
 
+    p_sim = sub.add_parser(
+        "simulate",
+        help="Generate verified synthetic commits in an isolated demonstration repository.",
+    )
+    p_sim.add_argument("--start-date", required=True, help="Start date (YYYY-MM-DD).")
+    p_sim.add_argument("--end-date", required=True, help="End date (YYYY-MM-DD).")
+    p_sim.add_argument("--commits", type=int, default=10, help="Total synthetic commits to generate.")
+    p_sim.add_argument(
+        "--distribution",
+        choices=["uniform", "weekdays", "bursty", "random"],
+        default="uniform",
+        help="Commit distribution strategy.",
+    )
+    p_sim.add_argument("--timezone", default="+00:00", help="Timezone offset (±HH:MM, e.g. +05:30).")
+    p_sim.add_argument("--author-name", default="Git Time Machine Demo")
+    p_sim.add_argument("--author-email", default="demo@synthetic.local")
+    p_sim.add_argument(
+        "--pattern",
+        default="{type}({scope}): {action} {target} [synthetic]",
+        help="Commit subject template.",
+    )
+    p_sim.add_argument("--seed", type=int, default=42, help="Random seed for reproducible distributions.")
+    p_sim.add_argument(
+        "--allow-duplicate-timestamps",
+        action="store_true",
+        help="Use identical timestamps for commits on the same day.",
+    )
+    p_sim.add_argument(
+        "--committer-offset-seconds",
+        type=int,
+        default=0,
+        help="Optional offset in seconds between AuthorDate and CommitterDate.",
+    )
+    p_sim.add_argument(
+        "--output-dir",
+        default=None,
+        help="Isolated directory for the demonstration repository (defaults to a fresh temp directory).",
+    )
+    p_sim.add_argument("--json-out", default=None, help="Export simulation results to JSON.")
+    p_sim.add_argument("--csv-out", default=None, help="Export simulated commits to CSV.")
+
     return parser
+
+
+def _cmd_simulate(args: argparse.Namespace) -> int:
+    out_dir = (
+        Path(args.output_dir)
+        if args.output_dir
+        else Path(tempfile.mkdtemp(prefix="git-contrib-sim-"))
+    )
+    try:
+        result = run_simulation(
+            output_dir=out_dir,
+            start_date=args.start_date,
+            end_date=args.end_date,
+            total_commits=args.commits,
+            distribution=args.distribution,
+            timezone=args.timezone,
+            author_name=args.author_name,
+            author_email=args.author_email,
+            message_pattern=args.pattern,
+            seed=args.seed,
+            allow_duplicate_timestamps=args.allow_duplicate_timestamps,
+            committer_offset_seconds=args.committer_offset_seconds,
+        )
+    except (SimulationError, GitError) as exc:
+        print(f"Simulation error: {exc}", file=sys.stderr)
+        return 1
+
+    print(f"Synthetic Simulation Repository: {result.sim_repo}")
+    print(
+        f"Range: {result.start_date} .. {result.end_date} ({result.timezone}) | "
+        f"Distribution: {result.distribution} | Commits: {result.actual_count}"
+    )
+    print(f"Verification: {'PASSED' if result.verified else 'FAILED'}")
+    for note in result.verification_notes:
+        print(f"  - {note}")
+    print()
+    print(render_calendar_heatmap(result.daily_counts, result.start_date, result.end_date))
+    print("\nDaily Contribution Report:")
+    for day, count in result.daily_counts.items():
+        print(f"  {day}: {count} commit(s)")
+
+    if args.json_out:
+        jpath = export_simulation_json(result, Path(args.json_out))
+        print(f"\nJSON exported to: {jpath}")
+    if args.csv_out:
+        cpath = export_simulation_csv(result, Path(args.csv_out))
+        print(f"CSV exported to: {cpath}")
+
+    return 0 if result.verified else 1
 
 
 def main(
@@ -390,6 +496,9 @@ def main(
 ) -> int:
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
+
+    if args.command == "simulate":
+        return _cmd_simulate(args)
 
     try:
         repo_root = resolve_repo_root(args.repo)
